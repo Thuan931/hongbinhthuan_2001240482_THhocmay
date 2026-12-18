@@ -1,0 +1,43 @@
+# III. Bài tập về nhà - Bài 1
+import pandas as pd
+from sklearn.datasets import fetch_openml
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+data = fetch_openml(name="bank-marketing", version=1, as_frame=True)
+X = pd.get_dummies(data.data, drop_first=True)
+y = data.target
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+nb_model = GaussianNB()
+nb_model.fit(X_train, y_train)
+y_pred_nb = nb_model.predict(X_test)
+acc_nb = accuracy_score(y_test, y_pred_nb)
+
+dt_model = DecisionTreeClassifier(criterion="gini", max_depth=5, random_state=42)
+dt_model.fit(X_train, y_train)
+y_pred_dt = dt_model.predict(X_test)
+acc_dt = accuracy_score(y_test, y_pred_dt)
+
+print("=== Naïve Bayes (GaussianNB) ===")
+print(f"Độ chính xác: {acc_nb*100:.2f}%")
+print("Báo cáo phân loại:\n", classification_report(y_test, y_pred_nb))
+print("Ma trận nhầm lẫn:\n", confusion_matrix(y_test, y_pred_nb))
+
+print("=== Decision Tree ===")
+print(f"Độ chính xác: {acc_dt*100:.2f}%")
+print("Báo cáo phân loại:\n", classification_report(y_test, y_pred_dt))
+print("Ma trận nhầm lẫn:\n", confusion_matrix(y_test, y_pred_dt))
+
+print("=== So sánh độ chính xác ===")
+print(f"Naïve Bayes:   {acc_nb*100:.2f}%")
+print(f"Decision Tree: {acc_dt*100:.2f}%")
+if acc_dt > acc_nb:
+    print(f"Decision Tree cao hơn Naïve Bayes {(acc_dt - acc_nb)*100:.2f}%")
+elif acc_nb > acc_dt:
+    print(f"Naïve Bayes cao hơn Decision Tree {(acc_nb - acc_dt)*100:.2f}%")
+else:
+    print("Hai mô hình có độ chính xác bằng nhau")
