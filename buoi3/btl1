@@ -1,0 +1,37 @@
+# II. Bài tập ở lớp - Bài 1
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB, MultinomialNB, BernoulliNB
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+data = load_iris()
+X = data.data
+y = data.target
+
+models = {
+    "GaussianNB": GaussianNB(),
+    "MultinomialNB": MultinomialNB(),
+    "BernoulliNB": BernoulliNB()
+}
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+for name, model in models.items():
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+    acc = accuracy_score(y_test, y_pred)
+    print(f"=== {name} ===")
+    print(f"Độ chính xác: {acc*100:.2f}%")
+    print("Báo cáo phân loại:\n", classification_report(y_test, y_pred))
+    print("Ma trận nhầm lẫn:\n", confusion_matrix(y_test, y_pred))
+
+test_sizes = [0.2, 0.25, 0.3, 0.4]
+print("\n=== So sánh Accuracy theo tỷ lệ chia dữ liệu ===")
+for ts in test_sizes:
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=ts, random_state=42)
+    print(f"\ntest_size = {ts} (train={1-ts:.2f}, test={ts:.2f})")
+    for name, model in models.items():
+        model.fit(X_train, y_train)
+        y_pred = model.predict(X_test)
+        acc = accuracy_score(y_test, y_pred)
+        print(f"  {name}: {acc*100:.2f}%")
