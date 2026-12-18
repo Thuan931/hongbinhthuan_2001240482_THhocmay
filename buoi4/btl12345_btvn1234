@@ -1,0 +1,296 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import dendrogram, linkage, fcluster
+from scipy.optimize import linear_sum_assignment
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.datasets import load_digits, load_iris
+from sklearn.metrics import accuracy_score, adjusted_rand_score, confusion_matrix
+
+np.random.seed(42)
+
+# II. Bài tập ở lớp - Bài 1
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 1")
+print("=" * 50)
+
+df_kh = pd.DataFrame({
+    "Age": np.random.randint(20, 65, 30),
+    "Annual_Income": np.random.randint(30000, 150000, 30),
+    "Credit_Score": np.random.randint(300, 850, 30)
+})
+
+X_kh_scaled = StandardScaler().fit_transform(df_kh)
+Z_kh = linkage(X_kh_scaled, method="ward")
+
+plt.figure(figsize=(10, 5))
+dendrogram(Z_kh, labels=df_kh.index.tolist())
+plt.title("II - Bài 1: Dendrogram dữ liệu khách hàng")
+plt.xlabel("Khách hàng")
+plt.ylabel("Khoảng cách")
+plt.show()
+
+df_kh["Cluster"] = fcluster(Z_kh, t=3, criterion="maxclust")
+print(df_kh.head(10))
+
+plt.figure(figsize=(8, 5))
+plt.scatter(df_kh["Annual_Income"], df_kh["Credit_Score"], c=df_kh["Cluster"], cmap="viridis", s=60)
+plt.title("II - Bài 1: Phân cụm khách hàng")
+plt.xlabel("Thu nhập hàng năm")
+plt.ylabel("Điểm tín dụng")
+plt.show()
+
+# II. Bài tập ở lớp - Bài 2
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 2")
+print("=" * 50)
+
+n_sv = 20
+df_sv = pd.DataFrame({
+    "SinhVien": [f"SV{i+1}" for i in range(n_sv)],
+    "Toan": np.round(np.random.uniform(4, 10, n_sv), 1),
+    "Ly": np.round(np.random.uniform(4, 10, n_sv), 1),
+    "Hoa": np.round(np.random.uniform(4, 10, n_sv), 1),
+    "Sinh": np.round(np.random.uniform(4, 10, n_sv), 1)
+})
+
+X_sv = df_sv[["Toan", "Ly", "Hoa", "Sinh"]]
+Z_sv = linkage(X_sv, method="ward")
+
+plt.figure(figsize=(10, 5))
+dendrogram(Z_sv, labels=df_sv["SinhVien"].tolist())
+plt.title("II - Bài 2: Dendrogram điểm số sinh viên")
+plt.xlabel("Sinh viên")
+plt.ylabel("Khoảng cách")
+plt.show()
+
+df_sv["Cluster"] = fcluster(Z_sv, t=3, criterion="maxclust")
+for c in sorted(df_sv["Cluster"].unique()):
+    print(f"Nhóm {c}: {df_sv[df_sv['Cluster'] == c]['SinhVien'].tolist()}")
+print(df_sv.groupby("Cluster")[["Toan", "Ly", "Hoa", "Sinh"]].mean().round(2))
+
+# II. Bài tập ở lớp - Bài 3
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 3")
+print("=" * 50)
+
+df_city = pd.DataFrame({
+    "ThanhPho": [
+        "TP.HCM", "Hà Nội", "Đà Nẵng", "Cần Thơ", "Hải Phòng",
+        "Bình Dương", "Đồng Nai", "Huế", "Nha Trang", "Vũng Tàu",
+        "Đà Lạt", "Quy Nhơn"
+    ],
+    "GDP_Per_Capita": [6800, 6200, 4600, 3800, 7100, 7300, 5500, 2900, 4100, 6900, 3500, 3200],
+    "MucSong": [8.2, 8.0, 8.5, 6.8, 7.6, 7.8, 7.3, 6.7, 7.5, 7.9, 7.4, 6.5],
+    "ThatNghiep": [3.2, 2.5, 2.8, 3.6, 2.3, 1.9, 2.4, 3.9, 3.1, 2.7, 2.9, 3.8],
+    "GiaoDuc": [8.8, 9.0, 8.6, 7.4, 8.0, 7.7, 7.5, 8.3, 7.6, 7.8, 8.1, 7.2]
+})
+
+X_city_scaled = StandardScaler().fit_transform(
+    df_city[["GDP_Per_Capita", "MucSong", "ThatNghiep", "GiaoDuc"]]
+)
+Z_city = linkage(X_city_scaled, method="ward")
+
+plt.figure(figsize=(10, 5))
+dendrogram(Z_city, labels=df_city["ThanhPho"].tolist())
+plt.title("II - Bài 3: Dendrogram các thành phố")
+plt.xlabel("Thành phố")
+plt.ylabel("Khoảng cách")
+plt.show()
+
+df_city["Cluster"] = fcluster(Z_city, t=3, criterion="maxclust")
+for c in sorted(df_city["Cluster"].unique()):
+    print(f"Cụm {c}: {df_city[df_city['Cluster'] == c]['ThanhPho'].tolist()}")
+
+# II. Bài tập ở lớp - Bài 4
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 4")
+print("=" * 50)
+
+df_spend = pd.DataFrame({
+    "Age": np.random.randint(18, 65, 100),
+    "Spending": np.random.randint(500, 10000, 100)
+})
+X_spend_scaled = StandardScaler().fit_transform(df_spend)
+
+sse = []
+k_range = range(1, 11)
+for k in k_range:
+    km = KMeans(n_clusters=k, random_state=42, n_init=10)
+    km.fit(X_spend_scaled)
+    sse.append(km.inertia_)
+
+plt.figure(figsize=(8, 4))
+plt.plot(k_range, sse, marker="o")
+plt.xlabel("Số cụm K")
+plt.ylabel("SSE")
+plt.title("II - Bài 4: Phương pháp Elbow")
+plt.show()
+
+kmeans_spend = KMeans(n_clusters=4, random_state=42, n_init=10)
+df_spend["Cluster"] = kmeans_spend.fit_predict(X_spend_scaled)
+
+plt.figure(figsize=(8, 5))
+plt.scatter(df_spend["Age"], df_spend["Spending"], c=df_spend["Cluster"], cmap="viridis", s=50)
+plt.title("II - Bài 4: Phân cụm khách hàng với K-Means (K=4)")
+plt.xlabel("Tuổi")
+plt.ylabel("Chi tiêu")
+plt.show()
+
+print(df_spend.groupby("Cluster")[["Age", "Spending"]].mean().round(2))
+
+# II. Bài tập ở lớp - Bài 5
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 5")
+print("=" * 50)
+
+n_sp = 40
+df_sp = pd.DataFrame({
+    "SanPham": [f"SP{i+1}" for i in range(n_sp)],
+    "ChatLuong": np.round(np.random.uniform(1, 5, n_sp), 2),
+    "GiaCa": np.round(np.random.uniform(1, 5, n_sp), 2),
+    "MauMa": np.round(np.random.uniform(1, 5, n_sp), 2),
+    "DoBen": np.round(np.random.uniform(1, 5, n_sp), 2)
+})
+
+features_sp = ["ChatLuong", "GiaCa", "MauMa", "DoBen"]
+X_sp_scaled = StandardScaler().fit_transform(df_sp[features_sp])
+df_sp["Cluster"] = KMeans(n_clusters=3, random_state=42, n_init=10).fit_predict(X_sp_scaled)
+
+summary_sp = df_sp.groupby("Cluster")[features_sp].mean().round(2)
+print(summary_sp)
+
+for c, row in summary_sp.iterrows():
+    weakest = row.idxmin()
+    strongest = row.idxmax()
+    print(f"Cụm {c}: Mạnh nhất về {strongest} ({row[strongest]}), cần cải tiến {weakest} ({row[weakest]})")
+
+# III. Bài tập về nhà - Bài 1
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 1")
+print("=" * 50)
+
+categories = ["DienTu", "ThoiTrang", "GiaDung", "MyPham"]
+df_mkt = pd.DataFrame({
+    "Purchase_Freq": np.random.randint(1, 20, 40),
+    "Avg_Spend": np.round(np.random.uniform(100, 2000, 40), 2),
+    "Favorite_Category": np.random.choice(categories, 40)
+})
+
+X_mkt = pd.get_dummies(df_mkt, columns=["Favorite_Category"], dtype=float)
+X_mkt_scaled = StandardScaler().fit_transform(X_mkt)
+Z_mkt = linkage(X_mkt_scaled, method="ward")
+
+plt.figure(figsize=(10, 5))
+dendrogram(Z_mkt, labels=df_mkt.index.tolist())
+plt.title("III - Bài 1: Dendrogram chiến lược tiếp thị")
+plt.xlabel("Khách hàng")
+plt.ylabel("Khoảng cách")
+plt.show()
+
+df_mkt["Cluster"] = fcluster(Z_mkt, t=3, criterion="maxclust")
+print(df_mkt.groupby("Cluster")[["Purchase_Freq", "Avg_Spend"]].mean().round(2))
+print(df_mkt.groupby(["Cluster", "Favorite_Category"]).size().unstack(fill_value=0))
+
+# III. Bài tập về nhà - Bài 2
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 2")
+print("=" * 50)
+
+documents = [
+    "Học máy và trí tuệ nhân tạo đang phát triển mạnh mẽ trong công nghệ.",
+    "Mạng nơ-ron sâu giúp cải thiện độ chính xác của nhận dạng hình ảnh.",
+    "Thuật toán phân cụm dữ liệu và học không giám sát rất quan trọng trong AI.",
+    "Đội tuyển bóng đá Việt Nam giành chiến thắng trong trận đấu tối qua.",
+    "Giải vô địch bóng đá thế giới thu hút hàng tỷ khán giả theo dõi.",
+    "Huấn luyện viên thay đổi chiến thuật giúp đội bóng ghi bàn thắng quyết định.",
+    "Thị trường chứng khoán tăng điểm nhờ dòng tiền lớn từ nhà đầu tư.",
+    "Ngân hàng trung ương điều chỉnh lãi suất để kiểm soát lạm phát.",
+    "Giá vàng và tỷ giá ngoại tệ biến động mạnh trong tuần qua."
+]
+
+tfidf_matrix = TfidfVectorizer().fit_transform(documents).toarray()
+Z_txt = linkage(tfidf_matrix, method="ward")
+
+plt.figure(figsize=(10, 5))
+dendrogram(Z_txt, labels=[f"Doc{i+1}" for i in range(len(documents))])
+plt.title("III - Bài 2: Dendrogram phân cụm văn bản")
+plt.xlabel("Văn bản")
+plt.ylabel("Khoảng cách")
+plt.show()
+
+doc_clusters = fcluster(Z_txt, t=3, criterion="maxclust")
+for c in sorted(np.unique(doc_clusters)):
+    print(f"Nhóm văn bản {c}:")
+    for idx in np.where(doc_clusters == c)[0]:
+        print(f"  - Doc{idx+1}: {documents[idx]}")
+
+# III. Bài tập về nhà - Bài 3
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 3")
+print("=" * 50)
+
+digits = load_digits()
+images = digits.images[:50]
+
+img_features = []
+for img in images:
+    mean_val = np.mean(img)
+    std_val = np.std(img)
+    gx, gy = np.gradient(img)
+    sharpness = np.mean(np.sqrt(gx**2 + gy**2))
+    img_features.append([mean_val, std_val, sharpness])
+
+df_img = pd.DataFrame(img_features, columns=["Mean_Intensity", "Std_Intensity", "Sharpness"])
+df_img.insert(0, "Image_ID", [f"IMG_{i+1}" for i in range(len(images))])
+
+X_img_scaled = StandardScaler().fit_transform(df_img[["Mean_Intensity", "Std_Intensity", "Sharpness"]])
+Z_img = linkage(X_img_scaled, method="ward")
+
+plt.figure(figsize=(12, 5))
+dendrogram(Z_img, labels=df_img["Image_ID"].tolist())
+plt.title("III - Bài 3: Dendrogram phân cụm hình ảnh")
+plt.xlabel("Hình ảnh")
+plt.ylabel("Khoảng cách")
+plt.show()
+
+df_img["Cluster"] = fcluster(Z_img, t=4, criterion="maxclust")
+df_img.to_csv("image_clusters.csv", index=False)
+print(df_img.head(10))
+print("Đã lưu kết quả phân cụm hình ảnh vào file image_clusters.csv")
+
+# III. Bài tập về nhà - Bài 4
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 4")
+print("=" * 50)
+
+iris = load_iris()
+X_iris = iris.data
+y_iris = iris.target
+
+km_iris = KMeans(n_clusters=3, random_state=42, n_init=10)
+y_km = km_iris.fit_predict(X_iris)
+
+cm = confusion_matrix(y_iris, y_km)
+row_ind, col_ind = linear_sum_assignment(-cm)
+mapping = {col: row for row, col in zip(row_ind, col_ind)}
+y_km_mapped = np.array([mapping[c] for c in y_km])
+
+print(f"Accuracy sau khi ánh xạ cụm: {accuracy_score(y_iris, y_km_mapped)*100:.2f}%")
+print(f"Adjusted Rand Index (ARI): {adjusted_rand_score(y_iris, y_km):.4f}")
+print("Ma trận nhầm lẫn:\n", confusion_matrix(y_iris, y_km_mapped))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+axes[0].scatter(X_iris[:, 2], X_iris[:, 3], c=y_km_mapped, cmap="viridis", s=50)
+axes[0].set_title("III - Bài 4: Kết quả phân cụm K-Means")
+axes[0].set_xlabel("Petal length")
+axes[0].set_ylabel("Petal width")
+
+axes[1].scatter(X_iris[:, 2], X_iris[:, 3], c=y_iris, cmap="viridis", s=50)
+axes[1].set_title("III - Bài 4: Nhãn loài thực tế")
+axes[1].set_xlabel("Petal length")
+axes[1].set_ylabel("Petal width")
+plt.tight_layout()
+plt.show()
