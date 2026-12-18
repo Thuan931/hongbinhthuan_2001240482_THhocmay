@@ -1,0 +1,375 @@
+import numpy as np
+import random
+
+np.random.seed(42)
+random.seed(42)
+
+# II. Bài tập ở lớp - Bài 1
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 1")
+print("=" * 50)
+
+route_names = {0: "Kho", 1: "Điểm A", 2: "Điểm B", 3: "Điểm C", 4: "Đích"}
+route_states = [0, 1, 2, 3, 4]
+route_actions = [0, 1]
+route_action_names = {0: "Tuyến ngắn", 1: "Tuyến tránh kẹt xe"}
+
+route_transitions = {
+    0: {0: [(0.6, 1, -2), (0.4, 2, -6)], 1: [(0.9, 2, -4), (0.1, 1, -5)]},
+    1: {0: [(0.7, 3, -2), (0.3, 1, -5)], 1: [(0.9, 3, -4), (0.1, 2, -4)]},
+    2: {0: [(0.65, 3, -2), (0.35, 2, -6)], 1: [(0.95, 4, -5), (0.05, 3, -4)]},
+    3: {0: [(0.7, 4, 10), (0.3, 3, -5)], 1: [(0.95, 4, 8), (0.05, 2, -4)]},
+    4: {0: [(1.0, 4, 0)], 1: [(1.0, 4, 0)]}
+}
+
+def vi_route(gamma=0.9, theta=1e-4):
+    V = np.zeros(len(route_states))
+    policy = np.zeros(len(route_states), dtype=int)
+    while True:
+        delta = 0
+        for s in route_states:
+            if s == 4:
+                continue
+            v = V[s]
+            q_vals = []
+            for a in route_actions:
+                val = sum(p * (r + gamma * V[ns]) for p, ns, r in route_transitions[s][a])
+                q_vals.append(val)
+            best_a = int(np.argmax(q_vals))
+            V[s] = q_vals[best_a]
+            policy[s] = best_a
+            delta = max(delta, abs(v - V[s]))
+        if delta < theta:
+            break
+    return V, policy
+
+V_r, policy_r = vi_route()
+for s in route_states:
+    print(f"{route_names[s]}: V={V_r[s]:.2f}, Chọn={route_action_names[policy_r[s]]}")
+
+curr = 0
+trip = [route_names[curr]]
+for _ in range(15):
+    if curr == 4:
+        break
+    trans = route_transitions[curr][policy_r[curr]]
+    probs = [t[0] for t in trans]
+    idx = np.random.choice(len(trans), p=probs)
+    curr = trans[idx][1]
+    trip.append(route_names[curr])
+print("Mô phỏng lộ trình:", " -> ".join(trip))
+
+# II. Bài tập ở lớp - Bài 2
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 2")
+print("=" * 50)
+
+inv_states = [0, 1, 2, 3, 4, 5]
+inv_actions = [0, 1, 2, 3, 4]
+demand_probs = [0.1, 0.2, 0.4, 0.2, 0.1]
+
+def inv_reward(s, a):
+    order_cost = 1.0
+    hold_cost = 0.5
+    sell_price = 2.5
+    avail = min(s + a, max(inv_states))
+    r = -a * order_cost - hold_cost * s
+    for d, p in enumerate(demand_probs):
+        r += p * min(avail, d) * sell_price
+    return r
+
+def inv_transition(s, a):
+    probs = np.zeros(len(inv_states))
+    avail = min(s + a, max(inv_states))
+    for d, p in enumerate(demand_probs):
+        ns = max(0, avail - d)
+        probs[ns] += p
+    return probs
+
+def vi_inventory(gamma=0.9, theta=1e-4):
+    V = np.zeros(len(inv_states))
+    policy = np.zeros(len(inv_states), dtype=int)
+    while True:
+        delta = 0
+        for s in inv_states:
+            v = V[s]
+            q_vals = [inv_reward(s, a) + gamma * np.sum(inv_transition(s, a) * V) for a in inv_actions]
+            best_a = int(np.argmax(q_vals))
+            V[s] = q_vals[best_a]
+            policy[s] = best_a
+            delta = max(delta, abs(v - V[s]))
+        if delta < theta:
+            break
+    return V, policy
+
+V_inv, policy_inv = vi_inventory()
+for s in inv_states:
+    print(f"Tồn kho {s}: V={V_inv[s]:.2f}, Đặt thêm={policy_inv[s]}")
+
+curr_inv = 1
+for week in range(1, 7):
+    a = policy_inv[curr_inv]
+    d = np.random.choice(range(len(demand_probs)), p=demand_probs)
+    next_inv = max(0, min(curr_inv + a, max(inv_states)) - d)
+    print(f"Tuần {week}: tồn={curr_inv}, đặt={a}, bán={d}, cuối tuần={next_inv}")
+    curr_inv = next_inv
+
+# II. Bài tập ở lớp - Bài 3
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 3")
+print("=" * 50)
+
+ad_states = 5
+ad_actions = ["Thấp", "Trung bình", "Cao"]
+ad_costs = [1, 3, 6]
+Q_ad = np.zeros((ad_states, len(ad_actions)))
+
+alpha, gamma, epsilon = 0.1, 0.9, 0.2
+for _ in range(2000):
+    s = random.randint(0, ad_states - 1)
+    for _ in range(10):
+        a = random.randint(0, 2) if random.random() < epsilon else int(np.argmax(Q_ad[s]))
+        if a == 0:
+            ns = max(0, min(ad_states - 1, s + np.random.choice([-1, 0, 1], p=[0.4, 0.4, 0.2])))
+        elif a == 1:
+            ns = max(0, min(ad_states - 1, s + np.random.choice([-1, 0, 1], p=[0.1, 0.4, 0.5])))
+        else:
+            ns = max(0, min(ad_states - 1, s + np.random.choice([0, 1, 2], p=[0.1, 0.5, 0.4])))
+        r = (ns + 1) * 3 - ad_costs[a]
+        Q_ad[s, a] += alpha * (r + gamma * np.max(Q_ad[ns]) - Q_ad[s, a])
+        s = ns
+
+for s in range(ad_states):
+    best_a = int(np.argmax(Q_ad[s]))
+    print(f"Mức khách {s}: chiến lược tối ưu = {ad_actions[best_a]}, Q={np.round(Q_ad[s], 2)}")
+
+# II. Bài tập ở lớp - Bài 4
+print("\n" + "=" * 50)
+print("II. Bài tập ở lớp - Bài 4")
+print("=" * 50)
+
+Q_route = np.zeros((len(route_states), len(route_actions)))
+for _ in range(2000):
+    s = 0
+    for _ in range(20):
+        if s == 4:
+            break
+        a = random.randint(0, 1) if random.random() < 0.2 else int(np.argmax(Q_route[s]))
+        trans = route_transitions[s][a]
+        idx = np.random.choice(len(trans), p=[t[0] for t in trans])
+        ns, r = trans[idx][1], trans[idx][2]
+        Q_route[s, a] += 0.1 * (r + 0.9 * np.max(Q_route[ns]) - Q_route[s, a])
+        s = ns
+
+print("Bài 1 bằng Q-Learning:")
+for s in route_states:
+    print(f"  {route_names[s]}: {route_action_names[int(np.argmax(Q_route[s]))]}")
+
+Q_inv = np.zeros((len(inv_states), len(inv_actions)))
+for _ in range(3000):
+    s = random.randint(0, len(inv_states) - 1)
+    for _ in range(15):
+        a = random.randint(0, len(inv_actions) - 1) if random.random() < 0.2 else int(np.argmax(Q_inv[s]))
+        probs = inv_transition(s, a)
+        ns = np.random.choice(inv_states, p=probs)
+        r = inv_reward(s, a)
+        Q_inv[s, a] += 0.1 * (r + 0.9 * np.max(Q_inv[ns]) - Q_inv[s, a])
+        s = ns
+
+print("Bài 2 bằng Q-Learning:")
+for s in inv_states:
+    print(f"  Tồn kho {s}: Đặt thêm {int(np.argmax(Q_inv[s]))}")
+
+# III. Bài tập về nhà - Bài 1
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 1")
+print("=" * 50)
+
+maze_size = 5
+goal = (4, 4)
+obstacles = {(1, 1), (2, 3), (3, 1)}
+maze_actions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+arrow_map = {0: "↑", 1: "↓", 2: "←", 3: "→"}
+
+def maze_move(x, y, a):
+    dx, dy = maze_actions[a]
+    nx = max(0, min(maze_size - 1, x + dx))
+    ny = max(0, min(maze_size - 1, y + dy))
+    return nx, ny
+
+def maze_reward(nx, ny):
+    if (nx, ny) == goal:
+        return 10
+    if (nx, ny) in obstacles:
+        return -10
+    return -1
+
+def maze_transitions(x, y, a):
+    probs = {}
+    for act in range(4):
+        p = 0.9 if act == a else 0.1 / 3
+        nx, ny = maze_move(x, y, act)
+        probs[(nx, ny)] = probs.get((nx, ny), 0.0) + p
+    return probs
+
+def vi_maze(gamma=0.9, theta=1e-4):
+    V = np.zeros((maze_size, maze_size))
+    policy = np.zeros((maze_size, maze_size), dtype=int)
+    while True:
+        delta = 0
+        for x in range(maze_size):
+            for y in range(maze_size):
+                if (x, y) == goal or (x, y) in obstacles:
+                    continue
+                v = V[x, y]
+                q_vals = []
+                for a in range(4):
+                    val = sum(p * (maze_reward(nx, ny) + gamma * V[nx, ny]) for (nx, ny), p in maze_transitions(x, y, a).items())
+                    q_vals.append(val)
+                best_a = int(np.argmax(q_vals))
+                V[x, y] = q_vals[best_a]
+                policy[x, y] = best_a
+                delta = max(delta, abs(v - V[x, y]))
+        if delta < theta:
+            break
+    return V, policy
+
+V_maze, policy_maze = vi_maze()
+print("Chính sách tối ưu mê cung 5x5 (Value Iteration):")
+for x in range(maze_size):
+    row = []
+    for y in range(maze_size):
+        if (x, y) == goal:
+            row.append("G")
+        elif (x, y) in obstacles:
+            row.append("X")
+        else:
+            row.append(arrow_map[policy_maze[x, y]])
+    print("  " + " ".join(row))
+
+x, y = 0, 0
+path = [(x, y)]
+for _ in range(40):
+    if (x, y) == goal:
+        break
+    a = policy_maze[x, y]
+    trans = list(maze_transitions(x, y, a).items())
+    idx = np.random.choice(len(trans), p=[t[1] for t in trans])
+    x, y = trans[idx][0]
+    path.append((x, y))
+print("Mô phỏng đường đi:", path)
+
+# III. Bài tập về nhà - Bài 2
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 2")
+print("=" * 50)
+
+prod_states = [0, 1, 2, 3, 4, 5]
+prod_actions = [0, 1, 2, 3, 4]
+prod_demand = {1: 0.25, 2: 0.5, 3: 0.25}
+
+def prod_reward(s, a):
+    prod_cost = 1.5
+    hold_cost = 0.4
+    sell_price = 3.5
+    avail = min(s + a, max(prod_states))
+    r = -a * prod_cost - s * hold_cost
+    for d, p in prod_demand.items():
+        r += p * min(avail, d) * sell_price
+    return r
+
+def prod_transition(s, a):
+    probs = np.zeros(len(prod_states))
+    avail = min(s + a, max(prod_states))
+    for d, p in prod_demand.items():
+        ns = max(0, avail - d)
+        probs[ns] += p
+    return probs
+
+def policy_iteration_prod(gamma=0.9, theta=1e-4):
+    policy = np.zeros(len(prod_states), dtype=int)
+    V = np.zeros(len(prod_states))
+    while True:
+        while True:
+            delta = 0
+            for s in prod_states:
+                v = V[s]
+                a = policy[s]
+                V[s] = prod_reward(s, a) + gamma * np.sum(prod_transition(s, a) * V)
+                delta = max(delta, abs(v - V[s]))
+            if delta < theta:
+                break
+        stable = True
+        for s in prod_states:
+            old_a = policy[s]
+            q_vals = [prod_reward(s, a) + gamma * np.sum(prod_transition(s, a) * V) for a in prod_actions]
+            policy[s] = int(np.argmax(q_vals))
+            if old_a != policy[s]:
+                stable = False
+        if stable:
+            break
+    return V, policy
+
+V_prod, policy_prod = policy_iteration_prod()
+for s in prod_states:
+    print(f"Tồn kho đầu tháng {s}: V={V_prod[s]:.2f}, Sản xuất={policy_prod[s]}")
+
+curr_p = 1
+total_profit = 0
+for m in range(1, 4):
+    a = policy_prod[curr_p]
+    d = np.random.choice(list(prod_demand.keys()), p=list(prod_demand.values()))
+    avail = min(curr_p + a, max(prod_states))
+    profit = min(avail, d) * 3.5 - a * 1.5 - curr_p * 0.4
+    total_profit += profit
+    next_p = max(0, avail - d)
+    print(f"Tháng {m}: tồn={curr_p}, SX={a}, nhu cầu={d}, lợi nhuận={profit:.2f}")
+    curr_p = next_p
+print(f"Tổng lợi nhuận 3 tháng: {total_profit:.2f}")
+
+# III. Bài tập về nhà - Bài 3
+print("\n" + "=" * 50)
+print("III. Bài tập về nhà - Bài 3")
+print("=" * 50)
+
+Q_maze = np.zeros((maze_size, maze_size, 4))
+for _ in range(3000):
+    x, y = 0, 0
+    for _ in range(50):
+        if (x, y) == goal:
+            break
+        a = random.randint(0, 3) if random.random() < 0.2 else int(np.argmax(Q_maze[x, y]))
+        trans = list(maze_transitions(x, y, a).items())
+        idx = np.random.choice(len(trans), p=[t[1] for t in trans])
+        nx, ny = trans[idx][0]
+        r = maze_reward(nx, ny)
+        Q_maze[x, y, a] += 0.1 * (r + 0.9 * np.max(Q_maze[nx, ny]) - Q_maze[x, y, a])
+        x, y = nx, ny
+        if (x, y) in obstacles:
+            break
+
+print("Bài 1 về nhà bằng Q-Learning (mê cung 5x5):")
+for x in range(maze_size):
+    row = []
+    for y in range(maze_size):
+        if (x, y) == goal:
+            row.append("G")
+        elif (x, y) in obstacles:
+            row.append("X")
+        else:
+            row.append(arrow_map[int(np.argmax(Q_maze[x, y]))])
+    print("  " + " ".join(row))
+
+Q_prod = np.zeros((len(prod_states), len(prod_actions)))
+for _ in range(3000):
+    s = random.randint(0, len(prod_states) - 1)
+    for _ in range(12):
+        a = random.randint(0, len(prod_actions) - 1) if random.random() < 0.2 else int(np.argmax(Q_prod[s]))
+        ns = np.random.choice(prod_states, p=prod_transition(s, a))
+        r = prod_reward(s, a)
+        Q_prod[s, a] += 0.1 * (r + 0.9 * np.max(Q_prod[ns]) - Q_prod[s, a])
+        s = ns
+
+print("Bài 2 về nhà bằng Q-Learning (kế hoạch sản xuất):")
+for s in prod_states:
+    print(f"  Tồn kho {s}: Sản xuất {int(np.argmax(Q_prod[s]))}")
